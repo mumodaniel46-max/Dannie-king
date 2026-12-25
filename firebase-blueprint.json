@@ -1,0 +1,270 @@
+{
+  "entities": {
+    "UserAccount": {
+      "title": "UserAccount",
+      "description": "Private user account and profile containing PII such as email and preferences. Accessible only to the owner and admins.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "displayName": { "type": "string" },
+        "email": { "type": "string", "format": "email" },
+        "photoUrl": { "type": "string" },
+        "bio": { "type": "string" },
+        "country": { "type": "string" },
+        "languageCode": { "type": "string" },
+        "darkThemeEnabled": { "type": "boolean" },
+        "membershipTier": { "type": "string", "enum": ["FREE", "PRO"] },
+        "skills": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Clients must write FieldValue.serverTimestamp()" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Clients must write FieldValue.serverTimestamp()" }
+      },
+      "required": ["userId", "displayName", "languageCode", "darkThemeEnabled", "membershipTier", "createdAt", "updatedAt"]
+    },
+    "ExpertProfile": {
+      "title": "ExpertProfile",
+      "description": "Public non-PII expert directory entry for consultation bookings.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "displayName": { "type": "string" },
+        "headline": { "type": "string" },
+        "bio": { "type": "string" },
+        "specialties": { "type": "string" },
+        "languages": { "type": "string" },
+        "timezone": { "type": "string" },
+        "hourlyRateCents": { "type": "integer" },
+        "currency": { "type": "string" },
+        "verified": { "type": "boolean" },
+        "available": { "type": "boolean" },
+        "ratingSum": { "type": "integer" },
+        "ratingCount": { "type": "integer" },
+        "sessionCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "displayName", "headline", "specialties", "languages", "hourlyRateCents", "currency", "verified", "available", "createdAt", "updatedAt"]
+    },
+    "Problem": {
+      "title": "Problem",
+      "description": "Global problem or question posted by a user seeking practical solutions.",
+      "type": "object",
+      "properties": {
+        "authorId": { "type": "string" },
+        "authorName": { "type": "string" },
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "category": { "type": "string" },
+        "language": { "type": "string" },
+        "urgency": { "type": "string", "enum": ["LOW", "NORMAL", "URGENT"] },
+        "bountyNote": { "type": "string" },
+        "status": { "type": "string", "enum": ["OPEN", "SOLVED", "FLAGGED", "REMOVED"] },
+        "visibility": { "type": "string", "enum": ["PUBLIC", "PRIVATE"] },
+        "answersCount": { "type": "integer" },
+        "upvotesCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["authorId", "authorName", "title", "description", "category", "language", "urgency", "status", "visibility", "answersCount", "upvotesCount", "createdAt", "updatedAt"]
+    },
+    "Answer": {
+      "title": "Answer",
+      "description": "Community solution or answer posted in response to a problem.",
+      "type": "object",
+      "properties": {
+        "authorId": { "type": "string" },
+        "authorName": { "type": "string" },
+        "body": { "type": "string" },
+        "helpfulCount": { "type": "integer" },
+        "accepted": { "type": "boolean" },
+        "visibility": { "type": "string", "enum": ["PUBLIC", "PRIVATE"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["authorId", "authorName", "body", "helpfulCount", "accepted", "visibility", "createdAt", "updatedAt"]
+    },
+    "Guide": {
+      "title": "Guide",
+      "description": "Educational or practical guide (free or premium paid) with preview metadata.",
+      "type": "object",
+      "properties": {
+        "authorId": { "type": "string" },
+        "authorName": { "type": "string" },
+        "title": { "type": "string" },
+        "summary": { "type": "string" },
+        "previewContent": { "type": "string" },
+        "freeBodyContent": { "type": "string" },
+        "category": { "type": "string" },
+        "language": { "type": "string" },
+        "readTimeMinutes": { "type": "integer" },
+        "priceCents": { "type": "integer" },
+        "currency": { "type": "string" },
+        "status": { "type": "string", "enum": ["PUBLISHED", "FLAGGED", "REMOVED"] },
+        "visibility": { "type": "string", "enum": ["PUBLIC", "PRIVATE"] },
+        "ratingSum": { "type": "integer" },
+        "ratingCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["authorId", "authorName", "title", "summary", "previewContent", "category", "language", "readTimeMinutes", "priceCents", "currency", "status", "visibility", "ratingSum", "ratingCount", "createdAt", "updatedAt"]
+    },
+    "LockedGuideContent": {
+      "title": "LockedGuideContent",
+      "description": "Paid guide full body readable only by the author, admins, or users with a verified paid entitlement.",
+      "type": "object",
+      "properties": {
+        "authorId": { "type": "string" },
+        "bodyContent": { "type": "string" },
+        "resourcesText": { "type": "string" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["authorId", "bodyContent", "updatedAt"]
+    },
+    "Review": {
+      "title": "Review",
+      "description": "Rating (1-5) and written review for a published guide.",
+      "type": "object",
+      "properties": {
+        "authorId": { "type": "string" },
+        "authorName": { "type": "string" },
+        "rating": { "type": "integer" },
+        "comment": { "type": "string" },
+        "visibility": { "type": "string", "enum": ["PUBLIC", "PRIVATE"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["authorId", "authorName", "rating", "comment", "visibility", "createdAt", "updatedAt"]
+    },
+    "Entitlement": {
+      "title": "Entitlement",
+      "description": "Server/admin verified purchase entitlement granting access to a premium paid guide.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "guideId": { "type": "string" },
+        "status": { "type": "string", "enum": ["VERIFIED_PAID", "REVOKED"] },
+        "paymentIntentId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "guideId", "status", "paymentIntentId", "createdAt"]
+    },
+    "Consultation": {
+      "title": "Consultation",
+      "description": "Expert consultation booking request with transparent commission calculation and payment status.",
+      "type": "object",
+      "properties": {
+        "clientId": { "type": "string" },
+        "clientName": { "type": "string" },
+        "expertId": { "type": "string" },
+        "expertName": { "type": "string" },
+        "topic": { "type": "string" },
+        "preferredDate": { "type": "string" },
+        "preferredSlot": { "type": "string" },
+        "durationMinutes": { "type": "integer" },
+        "notes": { "type": "string" },
+        "grossAmountCents": { "type": "integer" },
+        "commissionRatePercent": { "type": "integer" },
+        "commissionAmountCents": { "type": "integer" },
+        "expertNetCents": { "type": "integer" },
+        "currency": { "type": "string" },
+        "status": { "type": "string", "enum": ["REQUESTED", "ACCEPTED", "COMPLETED", "CANCELLED"] },
+        "paymentStatus": { "type": "string", "enum": ["PENDING_PAYMENT", "VERIFIED_PAID", "REFUNDED"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["clientId", "clientName", "expertId", "expertName", "topic", "preferredDate", "preferredSlot", "durationMinutes", "grossAmountCents", "commissionRatePercent", "commissionAmountCents", "expertNetCents", "currency", "status", "paymentStatus", "createdAt", "updatedAt"]
+    },
+    "PaymentIntent": {
+      "title": "PaymentIntent",
+      "description": "Real checkout intent record. Never marked VERIFIED_PAID from client code.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "userName": { "type": "string" },
+        "itemType": { "type": "string", "enum": ["GUIDE", "MEMBERSHIP", "CONSULTATION", "SPONSORED_LISTING"] },
+        "itemId": { "type": "string" },
+        "itemTitle": { "type": "string" },
+        "grossAmountCents": { "type": "integer" },
+        "commissionRatePercent": { "type": "integer" },
+        "commissionAmountCents": { "type": "integer" },
+        "creatorNetCents": { "type": "integer" },
+        "creatorUid": { "type": "string" },
+        "currency": { "type": "string" },
+        "providerHint": { "type": "string", "enum": ["GOOGLE_PLAY_BILLING", "STRIPE_CONNECT", "FLUTTERWAVE", "MANUAL_VERIFICATION"] },
+        "status": { "type": "string", "enum": ["PENDING_PAYMENT", "VERIFIED_PAID", "CANCELLED", "REFUNDED"] },
+        "referenceCode": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "userName", "itemType", "itemId", "itemTitle", "grossAmountCents", "commissionRatePercent", "commissionAmountCents", "creatorNetCents", "creatorUid", "currency", "providerHint", "status", "referenceCode", "createdAt", "updatedAt"]
+    },
+    "SponsoredListing": {
+      "title": "SponsoredListing",
+      "description": "Creator-Program-compliant sponsored business listing moderated by admins.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string" },
+        "businessName": { "type": "string" },
+        "tagline": { "type": "string" },
+        "category": { "type": "string" },
+        "language": { "type": "string" },
+        "targetUrl": { "type": "string" },
+        "budgetNote": { "type": "string" },
+        "status": { "type": "string", "enum": ["PENDING_REVIEW", "ACTIVE", "PAUSED", "REJECTED"] },
+        "visibility": { "type": "string", "enum": ["PUBLIC", "PRIVATE"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "businessName", "tagline", "category", "language", "targetUrl", "status", "visibility", "createdAt", "updatedAt"]
+    },
+    "Notification": {
+      "title": "Notification",
+      "description": "Per-user activity and moderation notifications.",
+      "type": "object",
+      "properties": {
+        "recipientUid": { "type": "string" },
+        "actorUid": { "type": "string" },
+        "actorName": { "type": "string" },
+        "title": { "type": "string" },
+        "message": { "type": "string" },
+        "type": { "type": "string", "enum": ["ANSWER", "REVIEW", "CONSULTATION", "PAYMENT", "SYSTEM"] },
+        "targetType": { "type": "string" },
+        "targetId": { "type": "string" },
+        "read": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["recipientUid", "actorUid", "actorName", "title", "message", "type", "read", "createdAt", "updatedAt"]
+    },
+    "PlatformConfig": {
+      "title": "PlatformConfig",
+      "description": "Global platform configuration managed strictly by admins.",
+      "type": "object",
+      "properties": {
+        "guideCommissionPercent": { "type": "integer" },
+        "consultationCommissionPercent": { "type": "integer" },
+        "proMonthlyPriceCents": { "type": "integer" },
+        "sponsoredListingPriceCents": { "type": "integer" },
+        "checkoutBaseUrl": { "type": "string" },
+        "customLanguagesCsv": { "type": "string" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["guideCommissionPercent", "consultationCommissionPercent", "proMonthlyPriceCents", "sponsoredListingPriceCents", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": { "schema": { "$ref": "#/entities/UserAccount" }, "description": "Private user profile documents (owner/admin only)." },
+    "/experts/{userId}": { "schema": { "$ref": "#/entities/ExpertProfile" }, "description": "Public non-PII expert directory profiles." },
+    "/problems/{problemId}": { "schema": { "$ref": "#/entities/Problem" }, "description": "Global problems and questions." },
+    "/problems/{problemId}/answers/{answerId}": { "schema": { "$ref": "#/entities/Answer" }, "description": "Solutions/answers for a problem." },
+    "/guides/{guideId}": { "schema": { "$ref": "#/entities/Guide" }, "description": "Published free and paid guide previews." },
+    "/guides/{guideId}/locked/{docId}": { "schema": { "$ref": "#/entities/LockedGuideContent" }, "description": "Protected full content for paid guides." },
+    "/guides/{guideId}/reviews/{reviewId}": { "schema": { "$ref": "#/entities/Review" }, "description": "Ratings and reviews for a guide." },
+    "/entitlements/{entitlementId}": { "schema": { "$ref": "#/entities/Entitlement" }, "description": "Verified paid guide entitlements (admin/webhook write only)." },
+    "/consultations/{consultationId}": { "schema": { "$ref": "#/entities/Consultation" }, "description": "Consultation bookings between client and expert." },
+    "/payment_intents/{intentId}": { "schema": { "$ref": "#/entities/PaymentIntent" }, "description": "Pending and verified payment records." },
+    "/sponsored_listings/{listingId}": { "schema": { "$ref": "#/entities/SponsoredListing" }, "description": "Admin-moderated sponsored business listings." },
+    "/notifications/{notificationId}": { "schema": { "$ref": "#/entities/Notification" }, "description": "User notification inbox." },
+    "/platform_config/{configId}": { "schema": { "$ref": "#/entities/PlatformConfig" }, "description": "Global pricing, commission, and checkout configuration." },
+    "/admins/{adminUid}": { "schema": "object", "description": "Trusted admin role registry." }
+  }
+}

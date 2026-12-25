@@ -1,0 +1,6 @@
+{
+  "name": "SOLVORA",
+  "description": "Every problem deserves a solution. A global multilingual platform to share problems, discover solutions, publish guides, and book expert consultations.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

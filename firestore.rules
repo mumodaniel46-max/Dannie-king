@@ -1,0 +1,641 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- GLOBAL HELPERS ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        (request.auth.token.email == 'mumodaniel46@gmail.com' && request.auth.token.email_verified == true)
+      );
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isOptionalString(data, key, maxLen) {
+      return !(key in data) || data[key] == null || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    function isValidCurrency(c) {
+      return c is string && c in ['USD', 'EUR', 'GBP', 'KES', 'NGN', 'SAR', 'MXN', 'AED', 'ZAR', 'TZS', 'UGX', 'XOF', 'XAF'];
+    }
+
+    // --- VALIDATION BLUEPRINTS ---
+    function isValidUserAccount(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+        data.languageCode is string && data.languageCode.size() >= 2 && data.languageCode.size() <= 12 &&
+        data.darkThemeEnabled is bool &&
+        data.membershipTier is string && data.membershipTier in ['FREE', 'PRO'] &&
+        isOptionalString(data, 'email', 160) &&
+        isOptionalString(data, 'photoUrl', 500) &&
+        isOptionalString(data, 'bio', 500) &&
+        isOptionalString(data, 'country', 80) &&
+        isOptionalString(data, 'skills', 300) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidExpertProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+        data.headline is string && data.headline.size() >= 3 && data.headline.size() <= 120 &&
+        isOptionalString(data, 'bio', 800) &&
+        data.specialties is string && data.specialties.size() >= 2 && data.specialties.size() <= 200 &&
+        data.languages is string && data.languages.size() >= 2 && data.languages.size() <= 120 &&
+        isOptionalString(data, 'timezone', 60) &&
+        data.hourlyRateCents is int && data.hourlyRateCents >= 500 && data.hourlyRateCents <= 500000 &&
+        isValidCurrency(data.currency) &&
+        data.verified is bool &&
+        data.available is bool &&
+        (!('ratingSum' in data) || (data.ratingSum is int && data.ratingSum >= 0)) &&
+        (!('ratingCount' in data) || (data.ratingCount is int && data.ratingCount >= 0)) &&
+        (!('sessionCount' in data) || (data.sessionCount is int && data.sessionCount >= 0)) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidProblem(data) {
+      return data.authorId is string && data.authorId.size() >= 1 && data.authorId.size() <= 128 &&
+        data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 80 &&
+        data.title is string && data.title.size() >= 5 && data.title.size() <= 160 &&
+        data.description is string && data.description.size() >= 10 && data.description.size() <= 4000 &&
+        data.category is string && data.category.size() >= 2 && data.category.size() <= 60 &&
+        data.language is string && data.language.size() >= 2 && data.language.size() <= 12 &&
+        data.urgency is string && data.urgency in ['LOW', 'NORMAL', 'URGENT'] &&
+        isOptionalString(data, 'bountyNote', 120) &&
+        data.status is string && data.status in ['OPEN', 'SOLVED', 'FLAGGED', 'REMOVED'] &&
+        data.visibility is string && data.visibility in ['PUBLIC', 'PRIVATE'] &&
+        data.answersCount is int && data.answersCount >= 0 &&
+        data.upvotesCount is int && data.upvotesCount >= 0 &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidAnswer(data) {
+      return data.authorId is string && data.authorId.size() >= 1 && data.authorId.size() <= 128 &&
+        data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 80 &&
+        data.body is string && data.body.size() >= 5 && data.body.size() <= 4000 &&
+        data.helpfulCount is int && data.helpfulCount >= 0 &&
+        data.accepted is bool &&
+        data.visibility is string && data.visibility in ['PUBLIC', 'PRIVATE'] &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidGuide(data) {
+      return data.authorId is string && data.authorId.size() >= 1 && data.authorId.size() <= 128 &&
+        data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 80 &&
+        data.title is string && data.title.size() >= 5 && data.title.size() <= 160 &&
+        data.summary is string && data.summary.size() >= 10 && data.summary.size() <= 500 &&
+        data.previewContent is string && data.previewContent.size() >= 10 && data.previewContent.size() <= 2000 &&
+        isOptionalString(data, 'freeBodyContent', 12000) &&
+        data.category is string && data.category.size() >= 2 && data.category.size() <= 60 &&
+        data.language is string && data.language.size() >= 2 && data.language.size() <= 12 &&
+        data.readTimeMinutes is int && data.readTimeMinutes >= 1 && data.readTimeMinutes <= 240 &&
+        data.priceCents is int && data.priceCents >= 0 && data.priceCents <= 200000 &&
+        isValidCurrency(data.currency) &&
+        data.status is string && data.status in ['PUBLISHED', 'FLAGGED', 'REMOVED'] &&
+        data.visibility is string && data.visibility in ['PUBLIC', 'PRIVATE'] &&
+        data.ratingSum is int && data.ratingSum >= 0 &&
+        data.ratingCount is int && data.ratingCount >= 0 &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidLockedGuideContent(data) {
+      return data.authorId is string && data.authorId.size() >= 1 && data.authorId.size() <= 128 &&
+        data.bodyContent is string && data.bodyContent.size() >= 10 && data.bodyContent.size() <= 20000 &&
+        isOptionalString(data, 'resourcesText', 2000) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidReview(data) {
+      return data.authorId is string && data.authorId.size() >= 1 && data.authorId.size() <= 128 &&
+        data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 80 &&
+        data.rating is int && data.rating >= 1 && data.rating <= 5 &&
+        data.comment is string && data.comment.size() >= 3 && data.comment.size() <= 1000 &&
+        data.visibility is string && data.visibility in ['PUBLIC', 'PRIVATE'] &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidEntitlement(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.guideId is string && data.guideId.size() >= 1 && data.guideId.size() <= 128 &&
+        data.status is string && data.status in ['VERIFIED_PAID', 'REVOKED'] &&
+        data.paymentIntentId is string && data.paymentIntentId.size() >= 1 && data.paymentIntentId.size() <= 128 &&
+        isValidTimestamp(data.createdAt);
+    }
+
+    function isValidConsultation(data) {
+      return data.clientId is string && data.clientId.size() >= 1 && data.clientId.size() <= 128 &&
+        data.clientName is string && data.clientName.size() >= 1 && data.clientName.size() <= 80 &&
+        data.expertId is string && data.expertId.size() >= 1 && data.expertId.size() <= 128 &&
+        data.expertName is string && data.expertName.size() >= 1 && data.expertName.size() <= 80 &&
+        data.topic is string && data.topic.size() >= 4 && data.topic.size() <= 160 &&
+        data.preferredDate is string && data.preferredDate.size() >= 4 && data.preferredDate.size() <= 40 &&
+        data.preferredSlot is string && data.preferredSlot.size() >= 3 && data.preferredSlot.size() <= 40 &&
+        data.durationMinutes is int && data.durationMinutes in [30, 60, 90, 120] &&
+        isOptionalString(data, 'notes', 1000) &&
+        data.grossAmountCents is int && data.grossAmountCents >= 0 && data.grossAmountCents <= 2000000 &&
+        data.commissionRatePercent is int && data.commissionRatePercent >= 0 && data.commissionRatePercent <= 50 &&
+        data.commissionAmountCents is int && data.commissionAmountCents >= 0 &&
+        data.expertNetCents is int && data.expertNetCents >= 0 &&
+        data.grossAmountCents == data.commissionAmountCents + data.expertNetCents &&
+        isValidCurrency(data.currency) &&
+        data.status is string && data.status in ['REQUESTED', 'ACCEPTED', 'COMPLETED', 'CANCELLED'] &&
+        data.paymentStatus is string && data.paymentStatus in ['PENDING_PAYMENT', 'VERIFIED_PAID', 'REFUNDED'] &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidPaymentIntent(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.userName is string && data.userName.size() >= 1 && data.userName.size() <= 80 &&
+        data.itemType is string && data.itemType in ['GUIDE', 'MEMBERSHIP', 'CONSULTATION', 'SPONSORED_LISTING'] &&
+        data.itemId is string && data.itemId.size() >= 1 && data.itemId.size() <= 128 &&
+        data.itemTitle is string && data.itemTitle.size() >= 2 && data.itemTitle.size() <= 160 &&
+        data.grossAmountCents is int && data.grossAmountCents >= 100 && data.grossAmountCents <= 5000000 &&
+        data.commissionRatePercent is int && data.commissionRatePercent >= 0 && data.commissionRatePercent <= 100 &&
+        data.commissionAmountCents is int && data.commissionAmountCents >= 0 &&
+        data.creatorNetCents is int && data.creatorNetCents >= 0 &&
+        data.grossAmountCents == data.commissionAmountCents + data.creatorNetCents &&
+        data.creatorUid is string && data.creatorUid.size() >= 1 && data.creatorUid.size() <= 128 &&
+        isValidCurrency(data.currency) &&
+        data.providerHint is string && data.providerHint in ['GOOGLE_PLAY_BILLING', 'STRIPE_CONNECT', 'FLUTTERWAVE', 'MANUAL_VERIFICATION'] &&
+        data.status is string && data.status in ['PENDING_PAYMENT', 'VERIFIED_PAID', 'CANCELLED', 'REFUNDED'] &&
+        data.referenceCode is string && data.referenceCode.size() >= 4 && data.referenceCode.size() <= 40 &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidSponsoredListing(data) {
+      return data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 &&
+        data.businessName is string && data.businessName.size() >= 2 && data.businessName.size() <= 80 &&
+        data.tagline is string && data.tagline.size() >= 5 && data.tagline.size() <= 160 &&
+        data.category is string && data.category.size() >= 2 && data.category.size() <= 60 &&
+        data.language is string && data.language.size() >= 2 && data.language.size() <= 12 &&
+        data.targetUrl is string && data.targetUrl.size() >= 8 && data.targetUrl.size() <= 300 &&
+        isOptionalString(data, 'budgetNote', 120) &&
+        data.status is string && data.status in ['PENDING_REVIEW', 'ACTIVE', 'PAUSED', 'REJECTED'] &&
+        data.visibility is string && data.visibility in ['PUBLIC', 'PRIVATE'] &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidNotification(data) {
+      return data.recipientUid is string && data.recipientUid.size() >= 1 && data.recipientUid.size() <= 128 &&
+        data.actorUid is string && data.actorUid.size() >= 1 && data.actorUid.size() <= 128 &&
+        data.actorName is string && data.actorName.size() >= 1 && data.actorName.size() <= 80 &&
+        data.title is string && data.title.size() >= 2 && data.title.size() <= 120 &&
+        data.message is string && data.message.size() >= 2 && data.message.size() <= 400 &&
+        data.type is string && data.type in ['ANSWER', 'REVIEW', 'CONSULTATION', 'PAYMENT', 'SYSTEM'] &&
+        isOptionalString(data, 'targetType', 40) &&
+        isOptionalString(data, 'targetId', 128) &&
+        data.read is bool &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidPlatformConfig(data) {
+      return data.guideCommissionPercent is int && data.guideCommissionPercent >= 0 && data.guideCommissionPercent <= 50 &&
+        data.consultationCommissionPercent is int && data.consultationCommissionPercent >= 0 && data.consultationCommissionPercent <= 50 &&
+        data.proMonthlyPriceCents is int && data.proMonthlyPriceCents >= 100 && data.proMonthlyPriceCents <= 50000 &&
+        data.sponsoredListingPriceCents is int && data.sponsoredListingPriceCents >= 100 && data.sponsoredListingPriceCents <= 500000 &&
+        isOptionalString(data, 'checkoutBaseUrl', 300) &&
+        isOptionalString(data, 'customLanguagesCsv', 500) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    // --- COLLECTION RULES ---
+
+    // 1. Admins registry
+    match /admins/{adminUid} {
+      allow get: if isSignedIn() && (request.auth.uid == adminUid || isAdmin());
+      allow list, create, update, delete: if isAdmin();
+    }
+
+    // 2. Private User Accounts (PII isolated to owner + admin)
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (request.auth.uid == userId || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isSignedIn() &&
+        isValidId(userId) &&
+        request.auth.uid == userId &&
+        incoming().userId == request.auth.uid &&
+        incoming().membershipTier == 'FREE' &&
+        incoming().keys().hasAll(['userId', 'displayName', 'languageCode', 'darkThemeEnabled', 'membershipTier', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'displayName', 'email', 'photoUrl', 'bio', 'country', 'languageCode', 'darkThemeEnabled', 'membershipTier', 'skills', 'createdAt', 'updatedAt']) &&
+        isValidUserAccount(incoming());
+
+      allow update: if isSignedIn() && isValidId(userId) && isValidUserAccount(incoming()) && (
+        (
+          request.auth.uid == userId &&
+          incoming().userId == existing().userId &&
+          incoming().membershipTier == existing().membershipTier &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoUrl', 'bio', 'country', 'languageCode', 'darkThemeEnabled', 'skills', 'updatedAt'])
+        ) || (
+          isAdmin() &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['membershipTier', 'updatedAt'])
+        )
+      );
+
+      allow delete: if isSignedIn() && isValidId(userId) && (request.auth.uid == userId || isAdmin());
+    }
+
+    // 3. Public Non-PII Expert Directory
+    match /experts/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (existing().available == true || request.auth.uid == userId || isAdmin());
+      allow list: if isSignedIn() && (existing().available == true || existing().userId == request.auth.uid || isAdmin());
+
+      allow create: if isSignedIn() &&
+        isValidId(userId) &&
+        request.auth.uid == userId &&
+        incoming().userId == request.auth.uid &&
+        incoming().verified == false &&
+        incoming().keys().hasAll(['userId', 'displayName', 'headline', 'specialties', 'languages', 'hourlyRateCents', 'currency', 'verified', 'available', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'displayName', 'headline', 'bio', 'specialties', 'languages', 'timezone', 'hourlyRateCents', 'currency', 'verified', 'available', 'ratingSum', 'ratingCount', 'sessionCount', 'createdAt', 'updatedAt']) &&
+        isValidExpertProfile(incoming());
+
+      allow update: if isSignedIn() && isValidId(userId) && isValidExpertProfile(incoming()) && (
+        (
+          request.auth.uid == userId &&
+          incoming().userId == existing().userId &&
+          incoming().verified == existing().verified &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'headline', 'bio', 'specialties', 'languages', 'timezone', 'hourlyRateCents', 'currency', 'available', 'updatedAt'])
+        ) || (
+          isAdmin() &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['verified', 'available', 'updatedAt'])
+        )
+      );
+
+      allow delete: if isSignedIn() && isValidId(userId) && (request.auth.uid == userId || isAdmin());
+    }
+
+    // 4. Problems & Questions
+    match /problems/{problemId} {
+      allow get: if isSignedIn() && isValidId(problemId) && (existing().visibility == 'PUBLIC' || existing().authorId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().visibility == 'PUBLIC' || existing().authorId == request.auth.uid || isAdmin());
+
+      allow create: if isSignedIn() &&
+        isValidId(problemId) &&
+        incoming().authorId == request.auth.uid &&
+        incoming().status == 'OPEN' &&
+        incoming().visibility == 'PUBLIC' &&
+        incoming().answersCount == 0 &&
+        incoming().upvotesCount == 0 &&
+        incoming().keys().hasAll(['authorId', 'authorName', 'title', 'description', 'category', 'language', 'urgency', 'status', 'visibility', 'answersCount', 'upvotesCount', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['authorId', 'authorName', 'title', 'description', 'category', 'language', 'urgency', 'bountyNote', 'status', 'visibility', 'answersCount', 'upvotesCount', 'createdAt', 'updatedAt']) &&
+        isValidProblem(incoming());
+
+      allow update: if isSignedIn() && isValidId(problemId) && isValidProblem(incoming()) && (
+        (
+          existing().authorId == request.auth.uid &&
+          incoming().authorId == existing().authorId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'description', 'category', 'language', 'urgency', 'bountyNote', 'status', 'updatedAt'])
+        ) || (
+          existing().visibility == 'PUBLIC' &&
+          incoming().authorId == existing().authorId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['answersCount', 'upvotesCount', 'updatedAt']) &&
+          incoming().answersCount >= existing().answersCount &&
+          incoming().answersCount <= existing().answersCount + 1 &&
+          incoming().upvotesCount >= existing().upvotesCount &&
+          incoming().upvotesCount <= existing().upvotesCount + 1
+        ) || (
+          isAdmin() &&
+          incoming().authorId == existing().authorId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'visibility', 'updatedAt'])
+        )
+      );
+
+      allow delete: if isSignedIn() && isValidId(problemId) && (existing().authorId == request.auth.uid || isAdmin());
+
+      match /answers/{answerId} {
+        allow get: if isSignedIn() && isValidId(problemId) && isValidId(answerId) && (existing().visibility == 'PUBLIC' || existing().authorId == request.auth.uid || isAdmin());
+        allow list: if isSignedIn() && (existing().visibility == 'PUBLIC' || existing().authorId == request.auth.uid || isAdmin());
+
+        allow create: if isSignedIn() &&
+          isValidId(problemId) && isValidId(answerId) &&
+          incoming().authorId == request.auth.uid &&
+          incoming().helpfulCount == 0 &&
+          incoming().accepted == false &&
+          incoming().visibility == 'PUBLIC' &&
+          incoming().keys().hasAll(['authorId', 'authorName', 'body', 'helpfulCount', 'accepted', 'visibility', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['authorId', 'authorName', 'body', 'helpfulCount', 'accepted', 'visibility', 'createdAt', 'updatedAt']) &&
+          isValidAnswer(incoming()) &&
+          exists(/databases/$(database)/documents/problems/$(problemId));
+
+        allow update: if isSignedIn() && isValidId(problemId) && isValidId(answerId) && isValidAnswer(incoming()) && (
+          (
+            existing().authorId == request.auth.uid &&
+            incoming().authorId == existing().authorId &&
+            incoming().createdAt == existing().createdAt &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['body', 'updatedAt'])
+          ) || (
+            existing().visibility == 'PUBLIC' &&
+            incoming().authorId == existing().authorId &&
+            incoming().createdAt == existing().createdAt &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['helpfulCount', 'updatedAt']) &&
+            incoming().helpfulCount == existing().helpfulCount + 1
+          ) || (
+            get(/databases/$(database)/documents/problems/$(problemId)).data.authorId == request.auth.uid &&
+            incoming().authorId == existing().authorId &&
+            incoming().createdAt == existing().createdAt &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['accepted', 'updatedAt'])
+          ) || (
+            isAdmin() &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['visibility', 'accepted', 'updatedAt'])
+          )
+        );
+
+        allow delete: if isSignedIn() && isValidId(problemId) && isValidId(answerId) && (existing().authorId == request.auth.uid || isAdmin());
+      }
+    }
+
+    // 5. Educational & Practical Guides
+    match /guides/{guideId} {
+      allow get: if isSignedIn() && isValidId(guideId) && (existing().visibility == 'PUBLIC' || existing().authorId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().visibility == 'PUBLIC' || existing().authorId == request.auth.uid || isAdmin());
+
+      allow create: if isSignedIn() &&
+        isValidId(guideId) &&
+        incoming().authorId == request.auth.uid &&
+        incoming().status == 'PUBLISHED' &&
+        incoming().visibility == 'PUBLIC' &&
+        incoming().ratingSum == 0 &&
+        incoming().ratingCount == 0 &&
+        incoming().keys().hasAll(['authorId', 'authorName', 'title', 'summary', 'previewContent', 'category', 'language', 'readTimeMinutes', 'priceCents', 'currency', 'status', 'visibility', 'ratingSum', 'ratingCount', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['authorId', 'authorName', 'title', 'summary', 'previewContent', 'freeBodyContent', 'category', 'language', 'readTimeMinutes', 'priceCents', 'currency', 'status', 'visibility', 'ratingSum', 'ratingCount', 'createdAt', 'updatedAt']) &&
+        isValidGuide(incoming());
+
+      allow update: if isSignedIn() && isValidId(guideId) && isValidGuide(incoming()) && (
+        (
+          existing().authorId == request.auth.uid &&
+          incoming().authorId == existing().authorId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'summary', 'previewContent', 'freeBodyContent', 'category', 'language', 'readTimeMinutes', 'priceCents', 'currency', 'updatedAt'])
+        ) || (
+          existing().visibility == 'PUBLIC' &&
+          incoming().authorId == existing().authorId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['ratingSum', 'ratingCount', 'updatedAt']) &&
+          incoming().ratingCount == existing().ratingCount + 1 &&
+          incoming().ratingSum >= existing().ratingSum + 1 &&
+          incoming().ratingSum <= existing().ratingSum + 5
+        ) || (
+          isAdmin() &&
+          incoming().authorId == existing().authorId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'visibility', 'updatedAt'])
+        )
+      );
+
+      allow delete: if isSignedIn() && isValidId(guideId) && (existing().authorId == request.auth.uid || isAdmin());
+
+      // Protected paid guide content
+      match /locked/{docId} {
+        allow get: if isSignedIn() && isValidId(guideId) && isValidId(docId) && (
+          isAdmin() ||
+          existing().authorId == request.auth.uid ||
+          (exists(/databases/$(database)/documents/entitlements/$(request.auth.uid + '_' + guideId)) &&
+            get(/databases/$(database)/documents/entitlements/$(request.auth.uid + '_' + guideId)).data.status == 'VERIFIED_PAID')
+        );
+        allow list: if false;
+
+        allow create: if isSignedIn() &&
+          isValidId(guideId) && isValidId(docId) &&
+          docId == 'content' &&
+          incoming().authorId == request.auth.uid &&
+          incoming().keys().hasAll(['authorId', 'bodyContent', 'updatedAt']) &&
+          incoming().keys().hasOnly(['authorId', 'bodyContent', 'resourcesText', 'updatedAt']) &&
+          isValidLockedGuideContent(incoming()) &&
+          get(/databases/$(database)/documents/guides/$(guideId)).data.authorId == request.auth.uid;
+
+        allow update: if isSignedIn() &&
+          isValidId(guideId) && isValidId(docId) &&
+          isValidLockedGuideContent(incoming()) &&
+          incoming().authorId == existing().authorId &&
+          (existing().authorId == request.auth.uid || isAdmin());
+
+        allow delete: if isSignedIn() && isValidId(guideId) && isValidId(docId) && (existing().authorId == request.auth.uid || isAdmin());
+      }
+
+      // Guide Reviews
+      match /reviews/{reviewId} {
+        allow get: if isSignedIn() && isValidId(guideId) && isValidId(reviewId) && (existing().visibility == 'PUBLIC' || existing().authorId == request.auth.uid || isAdmin());
+        allow list: if isSignedIn() && (existing().visibility == 'PUBLIC' || existing().authorId == request.auth.uid || isAdmin());
+
+        allow create: if isSignedIn() &&
+          isValidId(guideId) && isValidId(reviewId) &&
+          incoming().authorId == request.auth.uid &&
+          incoming().visibility == 'PUBLIC' &&
+          incoming().keys().hasAll(['authorId', 'authorName', 'rating', 'comment', 'visibility', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['authorId', 'authorName', 'rating', 'comment', 'visibility', 'createdAt', 'updatedAt']) &&
+          isValidReview(incoming()) &&
+          exists(/databases/$(database)/documents/guides/$(guideId));
+
+        allow update: if isSignedIn() && isValidId(guideId) && isValidId(reviewId) && isValidReview(incoming()) && (
+          (
+            existing().authorId == request.auth.uid &&
+            incoming().authorId == existing().authorId &&
+            incoming().createdAt == existing().createdAt &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['rating', 'comment', 'updatedAt'])
+          ) || (
+            isAdmin() &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['visibility', 'updatedAt'])
+          )
+        );
+
+        allow delete: if isSignedIn() && isValidId(guideId) && isValidId(reviewId) && (existing().authorId == request.auth.uid || isAdmin());
+      }
+    }
+
+    // 6. Verified Paid Guide Entitlements (Admin/Backend ONLY write!)
+    match /entitlements/{entitlementId} {
+      allow get: if isSignedIn() && isValidId(entitlementId) && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow create, update: if isAdmin() && isValidEntitlement(incoming());
+      allow delete: if isAdmin();
+    }
+
+    // 7. Expert Consultations
+    match /consultations/{consultationId} {
+      allow get: if isSignedIn() && isValidId(consultationId) && (existing().clientId == request.auth.uid || existing().expertId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().clientId == request.auth.uid || existing().expertId == request.auth.uid || isAdmin());
+
+      allow create: if isSignedIn() &&
+        isValidId(consultationId) &&
+        incoming().clientId == request.auth.uid &&
+        incoming().status == 'REQUESTED' &&
+        incoming().paymentStatus == 'PENDING_PAYMENT' &&
+        incoming().keys().hasAll(['clientId', 'clientName', 'expertId', 'expertName', 'topic', 'preferredDate', 'preferredSlot', 'durationMinutes', 'grossAmountCents', 'commissionRatePercent', 'commissionAmountCents', 'expertNetCents', 'currency', 'status', 'paymentStatus', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['clientId', 'clientName', 'expertId', 'expertName', 'topic', 'preferredDate', 'preferredSlot', 'durationMinutes', 'notes', 'grossAmountCents', 'commissionRatePercent', 'commissionAmountCents', 'expertNetCents', 'currency', 'status', 'paymentStatus', 'createdAt', 'updatedAt']) &&
+        isValidConsultation(incoming()) &&
+        exists(/databases/$(database)/documents/experts/$(incoming().expertId));
+
+      allow update: if isSignedIn() && isValidId(consultationId) && isValidConsultation(incoming()) && (
+        (
+          existing().clientId == request.auth.uid &&
+          existing().status in ['REQUESTED', 'ACCEPTED'] &&
+          incoming().clientId == existing().clientId &&
+          incoming().expertId == existing().expertId &&
+          incoming().paymentStatus == existing().paymentStatus &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().status == 'CANCELLED' &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+        ) || (
+          existing().expertId == request.auth.uid &&
+          existing().status in ['REQUESTED', 'ACCEPTED'] &&
+          incoming().clientId == existing().clientId &&
+          incoming().expertId == existing().expertId &&
+          incoming().paymentStatus == existing().paymentStatus &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().status in ['ACCEPTED', 'COMPLETED', 'CANCELLED'] &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+        ) || (
+          isAdmin() &&
+          incoming().clientId == existing().clientId &&
+          incoming().expertId == existing().expertId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'paymentStatus', 'updatedAt'])
+        )
+      );
+
+      allow delete: if isAdmin();
+    }
+
+    // 8. Payment Intents (NO client-simulated VERIFIED_PAID!)
+    match /payment_intents/{intentId} {
+      allow get: if isSignedIn() && isValidId(intentId) && (existing().userId == request.auth.uid || existing().creatorUid == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().userId == request.auth.uid || existing().creatorUid == request.auth.uid || isAdmin());
+
+      allow create: if isSignedIn() &&
+        isValidId(intentId) &&
+        incoming().userId == request.auth.uid &&
+        incoming().status == 'PENDING_PAYMENT' &&
+        incoming().keys().hasAll(['userId', 'userName', 'itemType', 'itemId', 'itemTitle', 'grossAmountCents', 'commissionRatePercent', 'commissionAmountCents', 'creatorNetCents', 'creatorUid', 'currency', 'providerHint', 'status', 'referenceCode', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'userName', 'itemType', 'itemId', 'itemTitle', 'grossAmountCents', 'commissionRatePercent', 'commissionAmountCents', 'creatorNetCents', 'creatorUid', 'currency', 'providerHint', 'status', 'referenceCode', 'createdAt', 'updatedAt']) &&
+        isValidPaymentIntent(incoming());
+
+      allow update: if isSignedIn() && isValidId(intentId) && isValidPaymentIntent(incoming()) && (
+        (
+          existing().userId == request.auth.uid &&
+          existing().status == 'PENDING_PAYMENT' &&
+          incoming().status == 'CANCELLED' &&
+          incoming().userId == existing().userId &&
+          incoming().grossAmountCents == existing().grossAmountCents &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+        ) || (
+          isAdmin() &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+        )
+      );
+
+      allow delete: if isAdmin();
+    }
+
+    // 9. Sponsored Business Listings (Creator-Program-compliant monetization)
+    match /sponsored_listings/{listingId} {
+      allow get: if isSignedIn() && isValidId(listingId) && (existing().visibility == 'PUBLIC' || existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().visibility == 'PUBLIC' || existing().ownerId == request.auth.uid || isAdmin());
+
+      allow create: if isSignedIn() &&
+        isValidId(listingId) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().status == 'PENDING_REVIEW' &&
+        incoming().visibility == 'PRIVATE' &&
+        incoming().keys().hasAll(['ownerId', 'businessName', 'tagline', 'category', 'language', 'targetUrl', 'status', 'visibility', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['ownerId', 'businessName', 'tagline', 'category', 'language', 'targetUrl', 'budgetNote', 'status', 'visibility', 'createdAt', 'updatedAt']) &&
+        isValidSponsoredListing(incoming());
+
+      allow update: if isSignedIn() && isValidId(listingId) && isValidSponsoredListing(incoming()) && (
+        (
+          existing().ownerId == request.auth.uid &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().status == existing().status &&
+          incoming().visibility == existing().visibility &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['businessName', 'tagline', 'category', 'language', 'targetUrl', 'budgetNote', 'updatedAt'])
+        ) || (
+          isAdmin() &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'visibility', 'updatedAt'])
+        )
+      );
+
+      allow delete: if isSignedIn() && isValidId(listingId) && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    // 10. Notifications
+    match /notifications/{notificationId} {
+      allow get: if isSignedIn() && isValidId(notificationId) && (existing().recipientUid == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().recipientUid == request.auth.uid || isAdmin());
+
+      allow create: if isSignedIn() &&
+        isValidId(notificationId) &&
+        incoming().actorUid == request.auth.uid &&
+        incoming().read == false &&
+        incoming().keys().hasAll(['recipientUid', 'actorUid', 'actorName', 'title', 'message', 'type', 'read', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['recipientUid', 'actorUid', 'actorName', 'title', 'message', 'type', 'targetType', 'targetId', 'read', 'createdAt', 'updatedAt']) &&
+        isValidNotification(incoming());
+
+      allow update: if isSignedIn() && isValidId(notificationId) && isValidNotification(incoming()) && (
+        (
+          existing().recipientUid == request.auth.uid &&
+          incoming().recipientUid == existing().recipientUid &&
+          incoming().actorUid == existing().actorUid &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['read', 'updatedAt'])
+        ) || isAdmin()
+      );
+
+      allow delete: if isSignedIn() && isValidId(notificationId) && (existing().recipientUid == request.auth.uid || isAdmin());
+    }
+
+    // 11. Platform Config
+    match /platform_config/{configId} {
+      allow get: if isSignedIn() && isValidId(configId);
+      allow list: if isAdmin();
+      allow create, update: if isAdmin() && isValidPlatformConfig(incoming());
+      allow delete: if isAdmin();
+    }
+  }
+}
