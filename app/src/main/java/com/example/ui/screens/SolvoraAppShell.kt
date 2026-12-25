@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -18,14 +19,14 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.MenuBook
+import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.outlined.Groups
 import androidx.compose.material.icons.outlined.Home
-import androidx.compose.material.icons.outlined.MenuBook
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.Home
-import androidx.compose.material.icons.rounded.MenuBook
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material3.Badge
@@ -49,6 +50,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -82,7 +84,7 @@ private enum class MainTab(
     val unselectedIcon: ImageVector
 ) {
     HOME("home", Icons.Rounded.Home, Icons.Outlined.Home),
-    GUIDES("guides", Icons.Rounded.MenuBook, Icons.Outlined.MenuBook),
+    GUIDES("guides", Icons.AutoMirrored.Rounded.MenuBook, Icons.AutoMirrored.Outlined.MenuBook),
     EXPERTS("experts", Icons.Rounded.Groups, Icons.Outlined.Groups),
     PROFILE("profile", Icons.Rounded.Person, Icons.Outlined.Person)
 }
@@ -134,7 +136,7 @@ fun SolvoraAppShell(
     val adminPayments by viewModel.adminPayments.collectAsStateWithLifecycle()
     val adminSponsored by viewModel.adminSponsoredListings.collectAsStateWithLifecycle()
 
-    var currentTab by remember { mutableStateOf(MainTab.HOME) }
+    var currentTab by rememberSaveable { mutableStateOf(MainTab.HOME) }
     var overlay by remember { mutableStateOf<OverlayRoute>(OverlayRoute.None) }
     var selectedGuide by remember { mutableStateOf<Guide?>(null) }
     var showLanguagePicker by remember { mutableStateOf(false) }
@@ -167,6 +169,11 @@ fun SolvoraAppShell(
         (guidesState as? UiState.Success)?.data?.firstOrNull { it.id == g.id } ?: g
     }
 
+    // Return to Home tab on system back when on a secondary tab with no active detail screen
+    BackHandler(enabled = liveOverlay is OverlayRoute.None && liveSelectedGuide == null && currentTab != MainTab.HOME) {
+        currentTab = MainTab.HOME
+    }
+
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
@@ -179,7 +186,7 @@ fun SolvoraAppShell(
             snackbarHost = { SnackbarHost(snackbarHostState) },
             containerColor = MaterialTheme.colorScheme.background,
             topBar = {
-                if (liveOverlay is OverlayRoute.None) {
+                if (liveOverlay is OverlayRoute.None && liveSelectedGuide == null) {
                     Surface(
                         color = MaterialTheme.colorScheme.surface,
                         tonalElevation = 1.dp
@@ -242,7 +249,7 @@ fun SolvoraAppShell(
                 }
             },
             floatingActionButton = {
-                if (liveOverlay is OverlayRoute.None && currentTab == MainTab.HOME) {
+                if (liveOverlay is OverlayRoute.None && liveSelectedGuide == null && currentTab == MainTab.HOME) {
                     FloatingActionButton(
                         onClick = { showPostProblem = true },
                         containerColor = MaterialTheme.colorScheme.primary,
@@ -494,6 +501,7 @@ fun SolvoraAppShell(
     if (showPostProblem) {
         PostProblemSheet(
             defaultLanguage = currentLanguageCode,
+            customLanguagesCsv = config.customLanguagesCsv,
             busy = busy,
             onSubmit = { title, desc, cat, lang, urgency, bounty ->
                 viewModel.postProblem(title, desc, cat, lang, urgency, bounty) {

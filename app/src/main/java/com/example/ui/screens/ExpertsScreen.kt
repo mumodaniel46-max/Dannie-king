@@ -42,6 +42,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -78,9 +79,10 @@ fun ExpertsScreen(
     onUpdateConsultationStatus: (String, String) -> Unit
 ) {
     val strings = LocalSolvoraStrings.current
-    var activeTab by remember { mutableStateOf("DIRECTORY") }
+    var activeTab by rememberSaveable { mutableStateOf("DIRECTORY") }
     var showBecomeExpert by remember { mutableStateOf(false) }
     var bookingExpert by remember { mutableStateOf<ExpertProfile?>(null) }
+    val myExpertProfile = (expertsState as? UiState.Success)?.data?.firstOrNull { it.userId == currentUserId }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -173,6 +175,7 @@ fun ExpertsScreen(
 
     if (showBecomeExpert) {
         ExpertProfileSheet(
+            existing = myExpertProfile,
             busy = busy,
             onSave = { headline, bio, specs, langs, tz, rate, curr, avail ->
                 onSaveExpertProfile(headline, bio, specs, langs, tz, rate, curr, avail) { showBecomeExpert = false }
@@ -301,18 +304,19 @@ private fun ConsultationCard(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ExpertProfileSheet(
+    existing: ExpertProfile?,
     busy: Boolean,
     onSave: (String, String, String, String, String, Long, String, Boolean) -> Unit,
     onDismiss: () -> Unit
 ) {
-    var headline by remember { mutableStateOf("") }
-    var bio by remember { mutableStateOf("") }
-    var specialties by remember { mutableStateOf("") }
-    var languages by remember { mutableStateOf("en, sw") }
-    var timezone by remember { mutableStateOf("UTC") }
-    var rateText by remember { mutableStateOf("40") }
-    var currency by remember { mutableStateOf("USD") }
-    var available by remember { mutableStateOf(true) }
+    var headline by remember(existing) { mutableStateOf(existing?.headline.orEmpty()) }
+    var bio by remember(existing) { mutableStateOf(existing?.bio.orEmpty()) }
+    var specialties by remember(existing) { mutableStateOf(existing?.specialties.orEmpty()) }
+    var languages by remember(existing) { mutableStateOf(existing?.languages?.takeIf { it.isNotBlank() } ?: "en, sw") }
+    var timezone by remember(existing) { mutableStateOf(existing?.timezone?.takeIf { it.isNotBlank() } ?: "UTC") }
+    var rateText by remember(existing) { mutableStateOf(existing?.let { (it.hourlyRateCents / 100.0).toString() } ?: "40") }
+    var currency by remember(existing) { mutableStateOf(existing?.currency?.takeIf { it.isNotBlank() } ?: "USD") }
+    var available by remember(existing) { mutableStateOf(existing?.available ?: true) }
     var errorText by remember { mutableStateOf<String?>(null) }
 
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = MaterialTheme.colorScheme.surface) {
@@ -338,7 +342,7 @@ private fun ExpertProfileSheet(
                     modifier = Modifier.weight(1f)
                 )
                 Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    SUPPORTED_CURRENCIES.take(5).forEach { cur ->
+                    SUPPORTED_CURRENCIES.forEach { cur ->
                         FilterChip(selected = currency == cur, onClick = { currency = cur }, label = { Text(cur) })
                     }
                 }
@@ -413,8 +417,12 @@ private fun BookConsultationSheet(
             if (errorText != null) Text(errorText!!, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
             Button(
                 onClick = {
-                    if (topic.trim().length < 4) errorText = "Topic must be at least 4 characters."
-                    else onSubmit(topic, date, slot, duration, notes)
+                    when {
+                        topic.trim().length < 4 -> errorText = "Topic must be at least 4 characters."
+                        date.trim().length < 4 -> errorText = "Please enter a preferred date."
+                        slot.trim().length < 3 -> errorText = "Please enter a preferred time slot."
+                        else -> onSubmit(topic, date, slot, duration, notes)
+                    }
                 },
                 enabled = !busy,
                 modifier = Modifier.fillMaxWidth().height(52.dp).testTag("confirm_booking_btn")

@@ -763,7 +763,7 @@ class SolvoraRepository(
         val path = "payment_intents"
         return try {
             val uid = requireUserId()
-            val safeGross = grossAmountCents.coerceAtLeast(100L)
+            val safeGross = grossAmountCents.coerceIn(100L, 5000000L)
             val split = MoneyUtils.calculateCommission(safeGross, commissionRatePercent)
             val safeCurrency = if (currency in SUPPORTED_CURRENCIES) currency else "USD"
             val refCode = "SLV-${UUID.randomUUID().toString().take(8).uppercase()}"

@@ -17,8 +17,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.CheckCircle
@@ -52,11 +54,13 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.example.data.MoneyUtils
@@ -347,6 +351,7 @@ fun LanguagePickerSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp)
                 .padding(bottom = 28.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -570,7 +575,10 @@ fun CheckoutIntentSheet(
                 OutlinedButton(
                     onClick = {
                         runCatching {
-                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(checkoutBaseUrl)))
+                            val uri = Uri.parse(checkoutBaseUrl)
+                            if (uri.scheme.equals("https", ignoreCase = true) || uri.scheme.equals("http", ignoreCase = true)) {
+                                context.startActivity(Intent(Intent.ACTION_VIEW, uri))
+                            }
                         }
                     },
                     modifier = Modifier
@@ -605,6 +613,20 @@ fun SolvoraHeroBanner(
     heightDp: Int = 176,
     bottomContent: @Composable (() -> Unit)? = null
 ) {
+    val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val scrimColors = if (isRtl) {
+        listOf(
+            NavyVoid.copy(alpha = 0.25f),
+            NavyDeep.copy(alpha = 0.72f),
+            NavyVoid.copy(alpha = 0.94f)
+        )
+    } else {
+        listOf(
+            NavyVoid.copy(alpha = 0.94f),
+            NavyDeep.copy(alpha = 0.72f),
+            NavyVoid.copy(alpha = 0.25f)
+        )
+    }
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -619,15 +641,7 @@ fun SolvoraHeroBanner(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(
-                    Brush.horizontalGradient(
-                        colors = listOf(
-                            NavyVoid.copy(alpha = 0.94f),
-                            NavyDeep.copy(alpha = 0.72f),
-                            NavyVoid.copy(alpha = 0.25f)
-                        )
-                    )
-                )
+                .background(Brush.horizontalGradient(colors = scrimColors))
         )
         Column(
             modifier = Modifier

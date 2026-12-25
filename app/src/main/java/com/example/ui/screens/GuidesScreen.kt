@@ -24,11 +24,13 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Lock
-import androidx.compose.material.icons.rounded.MenuBook
 import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -48,6 +50,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -67,6 +70,7 @@ import com.example.data.Review
 import com.example.data.SOLVORA_CATEGORIES
 import com.example.data.SUPPORTED_CURRENCIES
 import com.example.data.UiState
+import com.example.localization.LanguageRegistry
 import com.example.localization.LocalSolvoraStrings
 import com.example.ui.components.CheckoutIntentSheet
 import com.example.ui.components.CommissionBreakdownCard
@@ -107,7 +111,9 @@ fun GuidesScreen(
     onRequestGuideCheckout: (Guide, () -> Unit) -> Unit
 ) {
     val strings = LocalSolvoraStrings.current
-    var filterTab by remember { mutableStateOf("ALL") }
+    var filterTab by rememberSaveable { mutableStateOf("ALL") }
+    var guideSearch by rememberSaveable { mutableStateOf("") }
+    var guideCategory by rememberSaveable { mutableStateOf("All") }
     var showComposer by remember { mutableStateOf(false) }
 
     if (selectedGuide != null) {
@@ -128,12 +134,20 @@ fun GuidesScreen(
         return
     }
 
-    val filtered = remember(guidesState, filterTab) {
+    val filtered = remember(guidesState, filterTab, guideSearch, guideCategory) {
         val list = (guidesState as? UiState.Success)?.data.orEmpty()
-        when (filterTab) {
-            "FREE" -> list.filter { !it.paid }
-            "PREMIUM" -> list.filter { it.paid }
-            else -> list
+        list.filter { g ->
+            val matchTab = when (filterTab) {
+                "FREE" -> !g.paid
+                "PREMIUM" -> g.paid
+                else -> true
+            }
+            val matchCat = guideCategory == "All" || g.category.equals(guideCategory, ignoreCase = true)
+            val matchQuery = guideSearch.isBlank() ||
+                g.title.contains(guideSearch, ignoreCase = true) ||
+                g.summary.contains(guideSearch, ignoreCase = true) ||
+                g.category.contains(guideSearch, ignoreCase = true)
+            matchTab && matchCat && matchQuery
         }
     }
 
@@ -162,15 +176,48 @@ fun GuidesScreen(
             }
         }
 
+        item(key = "guides_search") {
+            OutlinedTextField(
+                value = guideSearch,
+                onValueChange = { guideSearch = it },
+                placeholder = { Text(strings.searchHint, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
+                trailingIcon = {
+                    if (guideSearch.isNotEmpty()) {
+                        IconButton(onClick = { guideSearch = "" }) {
+                            Icon(Icons.Rounded.Close, contentDescription = "Clear search")
+                        }
+                    }
+                },
+                singleLine = true,
+                shape = RoundedCornerShape(16.dp),
+                modifier = Modifier.fillMaxWidth().testTag("guides_search_input")
+            )
+        }
+
         item(key = "guides_tabs") {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("ALL" to strings.tabAll, "FREE" to strings.tabFree, "PREMIUM" to strings.tabPremium).forEach { (key, label) ->
-                    FilterChip(
-                        selected = filterTab == key,
-                        onClick = { filterTab = key },
-                        label = { Text(label) },
-                        modifier = Modifier.testTag("guides_tab_$key")
-                    )
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf("ALL" to strings.tabAll, "FREE" to strings.tabFree, "PREMIUM" to strings.tabPremium).forEach { (key, label) ->
+                        FilterChip(
+                            selected = filterTab == key,
+                            onClick = { filterTab = key },
+                            label = { Text(label) },
+                            modifier = Modifier.testTag("guides_tab_$key")
+                        )
+                    }
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    (listOf("All") + SOLVORA_CATEGORIES).forEach { cat ->
+                        FilterChip(
+                            selected = guideCategory == cat,
+                            onClick = { guideCategory = cat },
+                            label = { Text(cat) }
+                        )
+                    }
                 }
             }
         }
@@ -182,13 +229,13 @@ fun GuidesScreen(
                 }
             }
             is UiState.Error -> item {
-                EmptyStatePanel(Icons.Rounded.MenuBook, "Couldn't load guides", guidesState.message)
+                EmptyStatePanel(Icons.AutoMirrored.Rounded.MenuBook, "Couldn't load guides", guidesState.message)
             }
             is UiState.Success -> {
                 if (filtered.isEmpty()) {
                     item {
                         EmptyStatePanel(
-                            icon = Icons.Rounded.MenuBook,
+                            icon = Icons.AutoMirrored.Rounded.MenuBook,
                             title = strings.emptyGuidesTitle,
                             description = strings.emptyGuidesDesc,
                             actionLabel = strings.publishGuide,
@@ -214,6 +261,7 @@ fun GuidesScreen(
     if (showComposer) {
         PublishGuideSheet(
             defaultLanguage = currentLanguageCode,
+            customLanguagesCsv = config.customLanguagesCsv,
             commissionPercent = config.guideCommissionPercent,
             busy = busy,
             onSubmit = { title, summary, preview, body, cat, lang, mins, priceCents, curr ->
@@ -493,12 +541,14 @@ private fun GuideDetailScreen(
 @Composable
 private fun PublishGuideSheet(
     defaultLanguage: String,
+    customLanguagesCsv: String = "",
     commissionPercent: Long,
     busy: Boolean,
     onSubmit: (String, String, String, String, String, String, Long, Long, String) -> Unit,
     onDismiss: () -> Unit
 ) {
     val strings = LocalSolvoraStrings.current
+    val availableLanguages = remember(customLanguagesCsv) { LanguageRegistry.allLanguages(customLanguagesCsv) }
     var title by remember { mutableStateOf("") }
     var summary by remember { mutableStateOf("") }
     var preview by remember { mutableStateOf("") }
@@ -511,7 +561,8 @@ private fun PublishGuideSheet(
     var currency by remember { mutableStateOf("USD") }
     var errorText by remember { mutableStateOf<String?>(null) }
 
-    val parsedPriceCents = if (isPaid) ((priceText.toDoubleOrNull() ?: 0.0) * 100).toLong().coerceAtLeast(100L) else 0L
+    val rawPriceCents = (priceText.toDoubleOrNull() ?: 0.0).let { (it * 100).toLong() }
+    val parsedPriceCents = if (isPaid) rawPriceCents.coerceAtLeast(100L) else 0L
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -566,7 +617,7 @@ private fun PublishGuideSheet(
                         modifier = Modifier.weight(1f)
                     )
                     Row(modifier = Modifier.weight(1f).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        SUPPORTED_CURRENCIES.take(6).forEach { cur ->
+                        SUPPORTED_CURRENCIES.forEach { cur ->
                             FilterChip(selected = currency == cur, onClick = { currency = cur }, label = { Text(cur) })
                         }
                     }
@@ -580,8 +631,12 @@ private fun PublishGuideSheet(
 
             Text("Language", style = MaterialTheme.typography.labelLarge)
             Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("en", "sw", "fr", "es", "ar").forEach { code ->
-                    FilterChip(selected = language == code, onClick = { language = code }, label = { Text(code.uppercase()) })
+                availableLanguages.forEach { lang ->
+                    FilterChip(
+                        selected = language.equals(lang.code, ignoreCase = true),
+                        onClick = { language = lang.code },
+                        label = { Text(lang.badge) }
+                    )
                 }
             }
 
@@ -596,6 +651,7 @@ private fun PublishGuideSheet(
                         summary.trim().length < 10 -> errorText = "Summary must be at least 10 characters."
                         preview.trim().length < 10 -> errorText = "Preview must be at least 10 characters."
                         body.trim().length < 10 -> errorText = "Full content must be at least 10 characters."
+                        isPaid && rawPriceCents < 100L -> errorText = "Paid guide price must be at least 1.00 $currency."
                         else -> onSubmit(title, summary, preview, body, category, language, readMinutesText.toLongOrNull() ?: 10L, parsedPriceCents, currency)
                     }
                 },

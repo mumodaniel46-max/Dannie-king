@@ -25,6 +25,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Campaign
@@ -34,7 +35,6 @@ import androidx.compose.material.icons.rounded.Forum
 import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.Lightbulb
 import androidx.compose.material.icons.rounded.Lock
-import androidx.compose.material.icons.rounded.MenuBook
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.ThumbUp
 import androidx.compose.material3.Button
@@ -55,6 +55,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -72,6 +73,7 @@ import com.example.data.Problem
 import com.example.data.SOLVORA_CATEGORIES
 import com.example.data.SponsoredListing
 import com.example.data.UiState
+import com.example.localization.LanguageRegistry
 import com.example.localization.LocalSolvoraStrings
 import com.example.ui.components.EmptyStatePanel
 import com.example.ui.components.RatingStarsRow
@@ -105,7 +107,7 @@ fun HomeScreen(
 ) {
     val strings = LocalSolvoraStrings.current
     val context = LocalContext.current
-    var statusFilter by remember { mutableStateOf("ALL") }
+    var statusFilter by rememberSaveable { mutableStateOf("ALL") }
 
     val filteredProblems = remember(problemsState, searchQuery, selectedCategory, filterMyLanguageOnly, currentLanguageCode, statusFilter) {
         val list = (problemsState as? UiState.Success)?.data.orEmpty()
@@ -190,7 +192,7 @@ fun HomeScreen(
                     modifier = Modifier.weight(1f).testTag("quick_post_problem")
                 )
                 QuickActionTile(
-                    icon = Icons.Rounded.MenuBook,
+                    icon = Icons.AutoMirrored.Rounded.MenuBook,
                     label = strings.navGuides,
                     onClick = onNavigateGuides,
                     modifier = Modifier.weight(1f).testTag("quick_guides")
@@ -375,7 +377,10 @@ fun HomeScreen(
                                     .clip(RoundedCornerShape(16.dp))
                                     .clickable {
                                         runCatching {
-                                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(listing.targetUrl)))
+                                            val uri = Uri.parse(listing.targetUrl)
+                                            if (uri.scheme.equals("https", ignoreCase = true) || uri.scheme.equals("http", ignoreCase = true)) {
+                                                context.startActivity(Intent(Intent.ACTION_VIEW, uri))
+                                            }
                                         }
                                     },
                                 shape = RoundedCornerShape(16.dp),
@@ -584,11 +589,13 @@ fun ProblemCard(
 @Composable
 fun PostProblemSheet(
     defaultLanguage: String,
+    customLanguagesCsv: String = "",
     busy: Boolean,
     onSubmit: (title: String, desc: String, category: String, language: String, urgency: String, bountyNote: String) -> Unit,
     onDismiss: () -> Unit
 ) {
     val strings = LocalSolvoraStrings.current
+    val availableLanguages = remember(customLanguagesCsv) { LanguageRegistry.allLanguages(customLanguagesCsv) }
     var title by remember { mutableStateOf("") }
     var description by remember { mutableStateOf("") }
     var category by remember { mutableStateOf(SOLVORA_CATEGORIES.first()) }
@@ -644,8 +651,12 @@ fun PostProblemSheet(
 
             Text("Language", style = MaterialTheme.typography.labelLarge)
             Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("en", "sw", "fr", "es", "ar").forEach { code ->
-                    FilterChip(selected = language == code, onClick = { language = code }, label = { Text(code.uppercase()) })
+                availableLanguages.forEach { lang ->
+                    FilterChip(
+                        selected = language.equals(lang.code, ignoreCase = true),
+                        onClick = { language = lang.code },
+                        label = { Text(lang.badge) }
+                    )
                 }
             }
 

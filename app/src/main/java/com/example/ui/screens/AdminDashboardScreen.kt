@@ -34,6 +34,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -74,7 +75,7 @@ fun AdminDashboardScreen(
 ) {
     BackHandler(onBack = onBack)
     val strings = LocalSolvoraStrings.current
-    var tab by remember { mutableStateOf("OVERVIEW") }
+    var tab by rememberSaveable { mutableStateOf("OVERVIEW") }
 
     val problems = (problemsState as? UiState.Success)?.data.orEmpty()
     val guides = (guidesState as? UiState.Success)?.data.orEmpty()
@@ -99,7 +100,12 @@ fun AdminDashboardScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     listOf("OVERVIEW", "USERS", "CONTENT", "SPONSORS", "PAYMENTS", "CONFIG", "PUBLISH").forEach { key ->
-                        FilterChip(selected = tab == key, onClick = { tab = key }, label = { Text(key) })
+                        FilterChip(
+                            selected = tab == key,
+                            onClick = { tab = key },
+                            label = { Text(key) },
+                            modifier = Modifier.testTag("admin_tab_$key")
+                        )
                     }
                 }
             }
